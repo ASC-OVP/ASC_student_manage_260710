@@ -1,0 +1,58 @@
+import { prisma } from "@/lib/prisma";
+
+export async function getUserDeletionBlockers(academyId: string, userId: string) {
+  const [
+    studentAssignments,
+    classAssignments,
+    classAssistantLinks,
+    studentMemos,
+    classMemos,
+    counselingRecords,
+    clinicRecords,
+    questionRecords,
+    tasks,
+    taskAssignments,
+    recurringTasks,
+    taskStatusHistories,
+    taskSubmissions,
+    taskReviews,
+    taskComments,
+    taskChecklistItems,
+    workShifts,
+    announcements,
+    messageTemplates,
+    messageJobs,
+  ] = await Promise.all([
+    prisma.student.count({ where: { academyId, OR: [{ teacherId: userId }, { assistantId: userId }] } }),
+    prisma.classGroup.count({ where: { academyId, OR: [{ teacherId: userId }, { assistantId: userId }] } }),
+    prisma.classGroupAssistant.count({ where: { academyId, assistantId: userId } }),
+    prisma.studentMemo.count({ where: { writerId: userId } }),
+    prisma.classMemo.count({ where: { academyId, writerId: userId } }),
+    prisma.counselingRecord.count({ where: { academyId, ownerId: userId } }),
+    prisma.clinicRecord.count({ where: { academyId, ownerId: userId } }),
+    prisma.questionRecord.count({ where: { academyId, ownerId: userId } }),
+    prisma.task.count({ where: { academyId, OR: [{ assigneeId: userId }, { creatorId: userId }, { reviewerId: userId }] } }),
+    prisma.taskAssignee.count({ where: { academyId, assigneeId: userId } }),
+    prisma.recurringTask.count({ where: { academyId, OR: [{ assigneeId: userId }, { creatorId: userId }] } }),
+    prisma.taskStatusHistory.count({ where: { changedById: userId } }),
+    prisma.taskSubmission.count({ where: { submittedById: userId } }),
+    prisma.taskReview.count({ where: { reviewerId: userId } }),
+    prisma.taskComment.count({ where: { writerId: userId } }),
+    prisma.taskChecklistItem.count({ where: { doneById: userId } }),
+    prisma.assistantWorkShift.count({ where: { academyId, assistantId: userId } }),
+    prisma.announcementMemo.count({ where: { academyId, authorId: userId } }),
+    prisma.messageTemplate.count({ where: { academyId, createdById: userId } }),
+    prisma.messageJob.count({ where: { academyId, createdById: userId } }),
+  ]);
+
+  return [
+    { label: "담당 학생", count: studentAssignments },
+    { label: "담당 반", count: classAssignments + classAssistantLinks },
+    { label: "학생/반 메모", count: studentMemos + classMemos },
+    { label: "상담/클리닉/질문 기록", count: counselingRecords + clinicRecords + questionRecords },
+    { label: "업무 기록", count: tasks + taskAssignments + recurringTasks + taskStatusHistories + taskSubmissions + taskReviews + taskComments + taskChecklistItems },
+    { label: "근무 기록", count: workShifts },
+    { label: "공지", count: announcements },
+    { label: "문자 템플릿/발송 기록", count: messageTemplates + messageJobs },
+  ].filter((item) => item.count > 0);
+}
